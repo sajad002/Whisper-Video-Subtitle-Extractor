@@ -51,12 +51,50 @@ class WhisperIntervalFilter:
     def flush(self):
         self.sys_stdout.flush()
 
+
+def extract_plain_text(result: dict) -> str:
+    text = (result.get("text") or "").strip()
+    if text:
+        return text
+
+    segments = result.get("segments") or []
+    lines: list[str] = []
+    for segment in segments:
+        segment_text = (segment.get("text") or "").strip()
+        if segment_text:
+            lines.append(segment_text)
+    return "\n".join(lines).strip()
+
+
+def write_pdf(text: str, output_path: str) -> None:
+    try:
+        from fpdf import FPDF  # type: ignore
+    except ModuleNotFoundError as exc:
+        raise RuntimeError(
+            "PDF output requires the 'fpdf2' package. Install it with: pip install fpdf2"
+        ) from exc
+
+    safe_text = (text or "(no speech detected)").replace("\r\n", "\n").replace("\r", "\n")
+
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+
+    for line in safe_text.split("\n"):
+        # Core PDF fonts are limited; avoid crashing on unsupported chars.
+        latin1_line = line.encode("latin-1", errors="replace").decode("latin-1")
+        pdf.multi_cell(0, 6, latin1_line)
+
+    pdf.output(output_path)
+
 def main():
     # Setup argparse for command line arguments
     parser = argparse.ArgumentParser(description="Extract subtitles from videos using Whisper.")
     parser.add_argument("--model", type=str, default="base", help="Whisper model to use (tiny, base, small, medium, large, turbo). Default is 'base'.")
     parser.add_argument("--language", type=str, default="en", help="Language for transcription (default: 'en').")
     parser.add_argument("--verbose-mode", type=str, choices=["none", "all", "interval"], default="interval", help="Verbosity: 'none', 'all', or 'interval' (default). 'interval' prints every 5 min of audio.")
+    parser.add_argument("--output-format", type=str, choices=["srt", "txt", "pdf"], default="srt", help="Output format: srt (default), txt, or pdf.")
     args = parser.parse_args()
 
     videos_dir = 'videos'
@@ -109,12 +147,24 @@ def main():
             # Save subtitle
             # getting the base name without extension
             basename = os.path.splitext(filename)[0]
-            
-            # Save as SRT
-            writer = get_writer("srt", subtitles_dir)
-            writer(result, filepath)
-            
-            print(f"Subtitles saved to {subtitles_dir}/{basename}.srt")
+
+            output_format = args.output_format
+            output_path = os.path.join(subtitles_dir, f"{basename}.{output_format}")
+
+            if output_format in {"srt", "txt"}:
+                writer = get_writer(output_format, subtitles_dir)
+                writer(result, filepath)
+            elif output_format == "pdf":
+                transcript_text = extract_plain_text(result)
+                try:
+                    write_pdf(transcript_text, output_path)
+                except RuntimeError as exc:
+                    print(str(exc), file=sys.stderr)
+                    return
+            else:
+                raise ValueError(f"Unsupported output format: {output_format}")
+
+            print(f"Subtitles saved to {output_path}")
             
             # Move processed video
             processed_filepath = os.path.join(processed_dir, filename)

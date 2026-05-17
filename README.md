@@ -1,6 +1,6 @@
 # Whisper Video Subtitle Extractor
 
-A Python script that automates the process of extracting subtitles from video files using OpenAI's [Whisper](https://github.com/openai/whisper) model. It batch-processes videos, generates `.srt` subtitle files, and organizes your workspace by moving processed videos to a separate directory.
+A Python script that automates the process of extracting subtitles from video files using OpenAI's [Whisper](https://github.com/openai/whisper) model. It batch-processes videos, generates subtitle/transcript files (`.srt`, `.txt`, or `.pdf`), and organizes your workspace by moving processed videos to a separate directory.
 
 ## Prerequisites & Installation
 
@@ -20,6 +20,12 @@ pip install -U openai-whisper
 ```
 *(If you want GPU acceleration, ensure you have the appropriate NVIDIA drivers and PyTorch with CUDA support installed).*
 
+### Optional: PDF output
+If you want `--output-format pdf`, you must install the PDF dependency:
+```bash
+pip install fpdf2
+```
+
 ## Directory Structure
 
 You do not need to create folders manually; the script will handle it upon running.
@@ -28,12 +34,12 @@ You do not need to create folders manually; the script will handle it upon runni
 .
 ├── extract_subtitles.py    # The main script
 ├── videos/                 # 📥 PLACE YOUR VIDEOS HERE to be processed
-├── subtitles/              # 📤 Output .srt subtitles will be saved here
+├── subtitles/              # 📤 Output files (.srt/.txt/.pdf) will be saved here
 └── processed/              # 📦 Videos are moved here after extraction is complete
 ```
 
 - **`videos/`**: Drop your `.mp4`, `.mkv`, `.avi`, etc. files into this folder.
-- **`subtitles/`**: After processing, you will find your generated `.srt` files here, sharing the same name as their original video.
+- **`subtitles/`**: After processing, you will find your generated output files here (format depends on `--output-format`).
 - **`processed/`**: Once a video is successfully processed, it is moved from `videos/` to `processed/` so it isn't processed again on subsequent runs.
 
 ## How to Run & Configuration Modes
@@ -75,9 +81,18 @@ Controls how much text is printed to your terminal as the video is being process
 python extract_subtitles.py --verbose-mode interval
 ```
 
+#### 4. `--output-format`
+Chooses the output file format to be written into `subtitles/`.
+- **Choices**: `srt`, `txt`, `pdf`
+- **Default**: `srt`
+- **Note**: `pdf` requires `fpdf2` (`pip install fpdf2`).
+```bash
+python extract_subtitles.py --output-format txt
+```
+
 **Full Example:**
 ```bash
-python extract_subtitles.py --model small --language en --verbose-mode interval
+python extract_subtitles.py --model small --language en --verbose-mode interval --output-format srt
 ```
 
 ## Terminal Output Structure
